@@ -43,6 +43,9 @@
 #include "cg.h"
 #endif
 
+#include "dir_functions.h"
+
+
 //Temporarily store for a pulse period before loading it into the buffer.
 word currentPeriod;
 

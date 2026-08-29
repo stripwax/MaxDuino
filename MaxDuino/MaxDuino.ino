@@ -56,6 +56,7 @@
   #include "EEPROM_bmp_loader.h"
 #endif
 
+#include "dir_functions.h"
 
 const char TXT_PAUSED[] PROGMEM =  "Paused ";
 const char TXT_PLAYING[] PROGMEM = "Playing     ";   // sufficient trailing spaces here to clear the top line but WITHOUT clearing the counter's leading zeros.. (a bit of a hack)
@@ -79,6 +80,8 @@ uint16_t maxFile;                   //Total number of files in directory
 bool dirEmpty;                      //flag if directory is completely empty
 uint16_t oldMinFile = 0;
 uint16_t oldMaxFile = 0;
+
+extern char fline[17];
 
 #ifdef SHOW_DIRNAMES
   #define fnameLength  5
@@ -471,28 +474,30 @@ void loop(void) {
           #if !defined(SHOW_DIRNAMES)
             char len=0;
             setXY(0,0);
-            sendStr(ultoa(oldMinFile,input,10));
+            sendStr(ultoa(oldMinFile,(char*)input,10));
             sendChar('<');
-            len += strlen(input) + 1;
-            sendStr(ultoa(currentFile,input,10));
+            len += strlen((char*)input) + 1;
+            sendStr(ultoa(currentFile,(char*)input,10));
             sendChar('<');
-            len += strlen(input) + 1;
-            sendStr(ultoa(oldMaxFile,input,10));
-            len += strlen(input);
+            len += strlen((char*)input) + 1;
+            sendStr(ultoa(oldMaxFile,(char*)input,10));
+            len += strlen((char*)input);
             for(char x=len;x<16;x++) {
               sendChar(' ');
             }
           #elif defined(SHOW_DIRNAMES)
-            str4cpy(input,fileName);
-            GetFileName(oldMinFile); str4cpy(oldMinFileName,fileName);
-            GetFileName(oldMaxFile); str4cpy(oldMaxFileName,fileName);
-            GetFileName(currentFile); 
-            
-            setXY(0,0);
-            sendStr(oldMinFileName);sendChar(' ');sendChar('<');
-            sendStr((char *)input);sendChar('<');sendChar(' ');
-            sendStr(oldMaxFileName);
-              
+
+            if ( !dirEmpty ) {
+              sprintf( fline, "%.4s> %.4s >%.4s", sdGetFileName(oldMinFile), fileName, sdGetFileName(oldMaxFile) );
+       
+              #ifndef DoubleFont
+              setXY(0,0);
+              sendStr(fline);
+              #else
+              sendStrXY( (char*) fline, 0,0 );
+              #endif
+
+            }
           #endif
         #endif // defined(OLED1306)
       #endif // SHOW_DIRPOS
@@ -793,20 +798,7 @@ void upFile() {
   // If we're (un)lucky, the one it finds is actually our original currentFile
   // meaning there is no file prior to currentfile, in which case 'up' should just wrap to the last file
   currentDir->rewind();
-  uint16_t currentPositionNow = maxFile; // preload what happens in the wrap case
-  uint16_t tryFindPrevFile;
-  do
-  {
-    entry.close();
-    tryFindPrevFile = currentPositionNow;
-    entry.openNext(currentDir, O_RDONLY);
-    // openNext will always open a valid file. curPosition is now updated to a valid file index
-    // (so tryFindPrevFile is the index of the file preceding it; or maxFile if there was no file preceding currentFile
-    currentPositionNow = currentDir->curPosition()/32-1;
-  }
-  while(currentPositionNow < currentFile);
-  currentFile = tryFindPrevFile;
-
+  currentFile = sdGetPreviousFile( currentFile );
   seekFile();
 }
 
@@ -815,8 +807,8 @@ void downFile() {
   if (dirEmpty) return;
   oldMinFile = 0;
   oldMaxFile = maxFile;
-  currentFile++;
-  if (currentFile>maxFile) { currentFile=0; }
+
+  currentFile = sdGetNextFile( currentFile );
   seekFile();
 }
 
@@ -851,16 +843,15 @@ void seekFile() {
   }
   else
   {
-    if (!entry.open(currentDir, currentFile, O_RDONLY) && currentFile<maxFile)
-    {
-      // if entry.open fails, when given an index, sdfat 2.1.2 automatically adjust curPosition to the next good entry
-      // (which means that we can just retry calling open, passing in curPosition)
-      // Note: SdFat 1.1.4 does not automatically adjust curPosition, so we cannot do that trick.
-      // So we no longer support SdFat1.x .  Sorry, but I don't see any reasons to support it (it's bigger, and slower)
-      currentFile = currentDir->curPosition()/32-1;
-      entry.open(currentDir, currentFile, O_RDONLY);
-    }
 
+   if  ( !entry.open(currentDir, sdGetCurrentFileIndex(  currentFile ), O_RDONLY) &&  currentFile<maxFile) {
+        // if entry.open fails, when given an index, sdfat 2.1.2 automatically adjust curPosition to the next good entry
+        // (which means that we can just retry calling open, passing in curPosition)
+        // Note: SdFat 1.1.4 does not automatically adjust curPosition, so we cannot do that trick.
+        // So we no longer support SdFat1.x .  Sorry, but I don't see any reasons to support it (it's bigger, and slower)
+        currentFile = currentDir->curPosition()/32-1;
+        entry.open(currentDir, currentFile, O_RDONLY);
+   }
     entry.getName(fileName,filenameLength);
     filesize = entry.fileSize();
     if(entry.isDir() || !strcmp_P(fileName, PSTR("ROOT"))) { isDir=1; } else { isDir=0; }
@@ -875,11 +866,16 @@ void seekFile() {
     #endif
     
   } else {
+
+  #ifdef SORT_DIRS
+    snprintf( PlayBytes, 17, "%03d|%10lu B", (currentFile+1)%1000, filesize);
+  #else
     ultoa(filesize,PlayBytes,10);
     strcat_P(PlayBytes,PSTR(" bytes"));
     #ifdef P8544
       printtext("                 ",3);
     #endif
+  #endif
   }
 
   printtext(PlayBytes,0);
@@ -905,8 +901,8 @@ void playFile() {
     //If selected file is a directory move into directory
     changeDir();
   }
-  else if (!dirEmpty && entry.open(currentDir, currentFile, O_RDONLY))
-  {
+  
+  else if (!dirEmpty && entry.open(currentDir, sdGetCurrentFileIndex(currentFile), O_RDONLY)) {
     filenameExt = strrchr(fileName,'.') + 1;
     #ifdef EEPROM_LOGO_BMP_LOADER
       if (!strcasecmp_P(filenameExt, PSTR("bmp")) && EEPROM_bmp_load_file())
@@ -934,25 +930,31 @@ void playFile() {
       #endif
       start=1;
     }
-  }    
+  }
 }
+
 
 void getMaxFile() {    
   // gets the total files in the current directory and stores the number in maxFile
   // and also gets the file index of the last file found in this directory
-  currentDir->rewind();
-  maxFile = 0;
-  dirEmpty=true;
-  while(entry.openNext(currentDir, O_RDONLY)) {
-    maxFile = currentDir->curPosition()/32-1;
-    dirEmpty=false;
-    entry.close();
+
+  sdInitDirectory();
+
+  while (entry.openNext(currentDir, O_RDONLY)) {
+     char namebuf[filenameLength+1];
+     entry.getName(namebuf, filenameLength);
+     maxFile = sdMaxFileIndex( currentDir->curPosition()/32-1);
+     sdInsertSorted( namebuf, currentDir->curPosition() / 32 - 1, entry.isDir() );
+     dirEmpty = false;
+     entry.close();
   }
+
   currentDir->rewind(); // precautionary but I think might be unnecessary since we're using currentFile everywhere else now
   oldMinFile = 0;
   oldMaxFile = maxFile;
   currentFile = 0;
 }
+
 
 void changeDir() {    
   // change directory (to whatever is currently the selected fileName)
@@ -969,14 +971,16 @@ void changeDir() {
   else
   {
     if (subdir < nMaxPrevSubDirs) {
-      DirFilePos[subdir] = currentFile;
+      DirFilePos[subdir] = sdGetCurrentFileIndex(currentFile);
       subdir++;
       // but, also, stash the current filename as the parent (prevSubDir) for display
       // (but we only keep one prevSubDir, we no longer need to store them all)
       fileName[SCREENSIZE] = '\0';
       strcpy(prevSubDir, fileName);
     }
-    _tmpdirs[_alt_tmp_dir].open(currentDir, currentFile, O_RDONLY);
+
+
+    _tmpdirs[_alt_tmp_dir].open(currentDir, sdGetCurrentFileIndex(currentFile), O_RDONLY); // open subdirectory
     // flip the dir pointers so currentDir is now the newly opened dir and tmpdir points to the spare
     currentDir = &_tmpdirs[_alt_tmp_dir];
     _alt_tmp_dir = 1-_alt_tmp_dir;
@@ -1014,7 +1018,7 @@ void changeDirParent()
   }
    
   getMaxFile();
-  currentFile = this_directory; // select the directory we were in, as the current file in the parent
+  currentFile = sdGetDirectoryPositionByIndex( this_directory );
   seekFile(); // don't forget that this will put the real filename back into fileName 
 }
 
@@ -1300,9 +1304,9 @@ void str4cpy(char *dest, const char *src)
 void GetFileName(uint16_t pos)
 {
   entry.close(); // precautionary, and seems harmless if entry is already closed
-  if (entry.open(currentDir, pos, O_RDONLY))
-  {
-    entry.getName(fileName,filenameLength);
+
+  if ( entry.open(currentDir, sdGetCurrentFileIndex( pos ), O_RDONLY) ) {
+    entry.getName(fileName, filenameLength);
   }
   entry.close();
 }
