@@ -12,6 +12,14 @@
 // general text-printing buffer shared by most routines, it's long enough for one line of text plus one NUL terminator
 char fline[17];
 
+
+
+#ifdef TURBO_MODES
+#include "MaxDuino.h"
+extern byte turbo_control_mode;
+#endif
+
+
 #ifdef LCDSCREEN16x2
 
   LiquidCrystal_I2C lcd(LCD_I2C_ADDR,16,2); // set the LCD address, and configure for a 16 chars and 2 line display
@@ -898,10 +906,18 @@ void OledStatusLine() {
           sendStrXY(F("m:off"),5,6);
         }
       #endif      
-      if (TSXCONTROLzxpolarityUEFSWITCHPARITY) {
-        sendStrXY(F(" %^ON"),11,6);
-      } else {
-        sendStrXY(F("%^off"),11,6);
+
+      if ( turbo_control_mode == 0 ) {
+      
+        if (TSXCONTROLzxpolarityUEFSWITCHPARITY) {
+          sendStrXY(F(" %^ON"),11,6);
+        } else {
+          sendStrXY(F("%^off"),11,6);
+        }
+      } else if ( turbo_control_mode == 1 )  {
+        sendStrXY(F("Tur2x"),11,6);
+      } else if ( turbo_control_mode == 2 ) {
+        sendStrXY(F("Tur4x"),11,6);
       }
     #endif      
   #endif  
