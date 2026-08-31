@@ -115,5 +115,8 @@
 /////////////////////
 //#define DoubleFont
 
-#define FONT8x8 cartoonFont
-#define FONT8x16 cartoon8x16
+#define FONT8x8 SpectrumFont
+#define FONT8x16 atariST8x16
+
+#define DoubleFont
+#define USE_ICONS

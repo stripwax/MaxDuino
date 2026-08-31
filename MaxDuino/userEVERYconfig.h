@@ -130,3 +130,5 @@
 
 #define FONT8x8 cartoonFont
 #define FONT8x16 cartoon8x16
+
+#define USE_ICONS
