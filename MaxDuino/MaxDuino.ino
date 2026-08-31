@@ -693,13 +693,13 @@ void loop(void) {
             #ifndef USE_ICONS
             sendStrXY(F("^"),15,0);
             #else // reserve two spaces for folder icon
-            sendIconXY("P", 15,0,24,32);  // +20 skip icon
+            sendIconXY( ICON_DIR, 15, 0, 24, 32);  // +20 skip icon
             #endif
           } else {
             #ifndef USE_ICONS
             sendStrXY(F("\'"),15,0);
             #else
-            sendIconXY("P", 15,0,16,24);  // +1 skip icon
+            sendIconXY( ICON_DIR, 15, 0, 16, 24);  // +1 skip icon
             #endif // USE_ICONS
           }
         #else

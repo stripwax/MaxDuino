@@ -86,10 +86,12 @@ extern const char TXT_PAUSED[];
 extern const char TXT_PLAYING[];
 
 #ifdef USE_ICONS
-#if !(defined(DoubleFont) && defined(XY2))
-  #error "DoubleFont and XY2 must be defined to use icons, other combinations are not supported"
-#endif
-void sendIconXY(const char *string, int X, int Y, int first_col = 0, int last_col = 32);
+  #if !defined(XY2) || !defined(OLED1306_128_64) 
+    #error "OLED 128x64 and XY2 must be enabled to use icons!"
+  #else 
+    #include "Icons.h"
+    void sendIconXY(const int icon_num, const int X, const int Y, const int first_col = 0, const int last_col = 32);
+  #endif
 #endif // USE_ICONS
 
 void powerLedDirectoryActivity( int value );

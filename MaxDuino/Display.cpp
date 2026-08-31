@@ -241,45 +241,33 @@ extern byte turbo_control_mode;
   }
 
 #ifdef USE_ICONS
-//==========================================================//
-// Prints a string in coordinates X Y, being multiples of 8.
-// This means we have 16 COLS (0-15) and 8 ROWS (0-7).
 
-void sendIconXY(const char *string, int X, int Y, int first_col, int last_col)
+// displays icon 32x16 icon at X,Y coordinates 
+//  icon_num determines icon number in the icons_32x16 file
+// optionally you can select fraction of icon to be displayed using first_col and last_col
+void sendIconXY(const int icon_num, const int X, const int Y, const int first_col, const int last_col ) 
 {
-  int Xh = X, Xl = X;
-  const char *stringL = string, *stringH = string;
+  setXY(X, Y);
+  mx_i2c_start(OLED_address);
+  mx_i2c_write(0x40);
 
-  setXY(Xl, Y);
-  while (*stringL)
+  for (int i = first_col; i < last_col; i++)
   {
-    mx_i2c_start(OLED_address);
-    mx_i2c_write(0x40);
-
-    for (int i = first_col; i < last_col; i++)
-    {
-      int ril = (pgm_read_byte(iconFont[(*stringL - 'A')<<1] + i));
-      mx_i2c_write(ril);
-    }
-    mx_i2c_end();
-    Xl++;
-    stringL++;
+    int ril = (pgm_read_byte(iconFont[icon_num << 1 ] + i));
+    mx_i2c_write(ril);
   }
+  mx_i2c_end();
 
-  setXY(Xh, Y + 1);
-  while (*stringH)
+  setXY(X, Y+1);
+  mx_i2c_start(OLED_address);
+  mx_i2c_write(0x40);
+
+  for (int i = first_col; i < last_col; i++)
   {
-    mx_i2c_start(OLED_address);
-    mx_i2c_write(0x40);
-    for (int i = first_col; i < last_col; i++)
-    {
-      int rih = (pgm_read_byte(iconFont[(*stringH - 'A')<<1] + i + 32));
-      mx_i2c_write(rih);
-    }
-    mx_i2c_end();
-    Xh++;
-    stringH++;
+    int rih = (pgm_read_byte(iconFont[ icon_num << 1 ] + i + 32));
+    mx_i2c_write(rih);
   }
+  mx_i2c_end();
 }
 
 #endif   // USE_ICONS
@@ -706,7 +694,7 @@ void scrollText(char* text, bool is_dir){
   printtext(fline,lineaxy);
 
   #ifdef USE_ICONS
-  if (is_dir) sendIconXY("P", 0, 2,0,16);  // folder icon - half of it
+  if (is_dir) sendIconXY( ICON_DIR, 0, 2,0,16);  // folder icon - half of it
   #endif
   
   #endif
@@ -957,7 +945,6 @@ void OledStatusLine() {
       #ifndef USE_ICONS
       ultoa(BAUDRATE,fline,10);
       sendStrXY(fline,0,6);
-
       #ifndef NO_MOTOR       
         if(mselectMask) {
           sendStrXY(F(" M:ON"),5,6);
@@ -973,57 +960,57 @@ void OledStatusLine() {
       #else // display status using icons
 
       if (skip2A) {
-        sendIconXY("N", 4, 6);  // skip2A - no pauses
+        sendIconXY( ICON_SKIP_2A, 4, 6);  // skip2A - no pauses
       } else {
-        sendIconXY("O", 4, 6);  // no skip2A - pauses
+        sendIconXY( ICON_STOP_2A, 4, 6);  // no skip2A - pauses
       }
       switch (BAUDRATE) {
         case 1200:
-          sendIconXY("G", 0, 6);  // 1200
+          sendIconXY( ICON_BAUD_1200, 0, 6);  // 1200
           break;
         case 2400:
-          sendIconXY("H", 0, 6);  // 2400
+          sendIconXY( ICON_BAUD_2400, 0, 6);  // 2400
           break;
         case 3150:
-          sendIconXY("I", 0, 6);  // 3150
+          sendIconXY( ICON_BAUD_3150, 0, 6);  // 3150
           break;
         case 3600:
-          sendIconXY("J", 0, 6);  // 3600
+          sendIconXY( ICON_BAUD_3600, 0, 6);  // 3600
           break;
         case 3850:
-          sendIconXY("K", 0, 6);  // 3850
+          sendIconXY( ICON_BAUD_3850, 0, 6);  // 3850
           break;
         default:
-          sendIconXY("L", 0, 6);  // ID:
+          sendIconXY( ICON_ERROR, 0, 6);  // ID:
           break;
       }
       #ifndef NO_MOTOR
       if (mselectMask) {
-        sendIconXY("A", 8, 6);
+        sendIconXY( ICON_MOTOR_CTL, 8, 6);
       } else {
-        sendIconXY("B", 8, 6);
+        sendIconXY(ICON_NO_MOTOR_CTL, 8, 6);
       }
       #endif //NO_MOTOR
 
 #ifndef TURBO_MODES
       if (TSXCONTROLzxpolarityUEFSWITCHPARITY) {
-        sendIconXY("D", 12, 6);
+        sendIconXY( ICON_UEFINV, 12, 6);
       } else {
-        sendIconXY("C", 12, 6);
+        sendIconXY( ICON_NO_UEFINV, 12, 6);
       }
-#else
+#else 
       switch (turbo_control_mode) {
         case 1:  // turbo 2x
-          sendIconXY("E", 12, 6);
+          sendIconXY( ICON_TURBO_2X, 12, 6);
           break;
         case 2:  // turbo 4x
-          sendIconXY("F", 12, 6);
+          sendIconXY( ICON_TURBO_4X, 12, 6);
           break;
         case 0:
           if (TSXCONTROLzxpolarityUEFSWITCHPARITY) {
-            sendIconXY("D", 12, 6);
+            sendIconXY( ICON_UEFINV, 12, 6);
           } else {
-            sendIconXY("C", 12, 6);
+            sendIconXY( ICON_NO_UEFINV, 12, 6);
           }
           break;
       }
