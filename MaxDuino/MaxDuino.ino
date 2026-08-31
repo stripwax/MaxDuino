@@ -674,9 +674,17 @@ void loop(void) {
       #ifdef OLED1306
         #ifdef XY2
           if (jblks==BM_BLKSJUMP) {
+            #ifndef USE_ICONS
             sendStrXY(F("^"),15,0);
+            #else // reserve two spaces for folder icon
+            sendIconXY( ICON_DIR, 15, 0, 24, 32);  // +20 skip icon
+            #endif
           } else {
+            #ifndef USE_ICONS
             sendStrXY(F("\'"),15,0);
+            #else
+            sendIconXY( ICON_DIR, 15, 0, 16, 24);  // +1 skip icon
+            #endif // USE_ICONS
           }
         #else
           setXY(15,0);
