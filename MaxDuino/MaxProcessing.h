@@ -35,5 +35,8 @@ extern byte uefpassforZero;
 extern bool AMScdt;
 #endif
 
+#ifdef TURBO_MODES
+extern byte turbo_control_mode;
+#endif
 
 #endif // MAX_PROCESSING_H_INCLUDED
